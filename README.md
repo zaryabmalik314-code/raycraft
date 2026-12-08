@@ -1,12 +1,47 @@
 # RayCraft
 
-A ray tracer written in C++ using object oriented programming. No graphics library: only the C++ standard library.
+**Lahore, ray traced from scratch in C++.** Minar-e-Pakistan, a Badshahi-style mosque and a reflecting pool at sunset,
+built only from RayCraft's own shapes, marble and sandstone textures, and rendered by following rays of light through every pixel.
+No graphics library: only the C++ standard library.
 
-It reads a scene from a text file, follows rays of light from a camera through every pixel, bounces them off matte, metal and glass surfaces, and saves the picture as an image file.
+![Lahore at sunset](renders/lahore_hd.png)
 
-![Hero render](renders/hero_hd.png)
+Watch the camera fly around it: [renders/lahore.mp4](renders/lahore.mp4)
 
 Zaryab Malik, Roll No. 069, BS-CMAI, Lahore Garrison University. OOP project, instructor Ms. Fizza Shabbir.
+
+## What it can do
+
+- **8 shapes:** sphere, plane, triangle, cylinder, cone, and cube / box, pyramid, tetrahedron, gem, prism built from triangles
+- **Materials:** matte, metal, glass, glowing light, and textured
+- **Textures:** marble and brick made from Perlin noise, or any picture wrapped onto a shape
+- **Type a sentence, get a picture:** `.\raycraft "a glass pyramid next to 2 gold cubes at sunset"`
+- **Video:** `.\animate.ps1` flies the camera around a scene and saves an MP4
+- Scene files with line-numbered error messages, multithreaded rendering on every CPU core
+
+## Lahore scene
+
+```powershell
+python tools\make_lahore_scene.py         # writes scenes\lahore.txt (157 objects)
+.\build.ps1 scenes\lahore.txt        # one picture
+.\animate.ps1                         # 6 second video, renders\lahore.mp4
+```
+
+Domes are spheres sitting on cylinders, minarets are stacked cylinders with cones on top, the buildings are textured boxes,
+and the pool is a nearly perfect mirror, which is why the mosque appears upside down in it.
+
+## Textures
+
+![Textures](renders/textures.png)
+
+`Texture` is the third abstract class: `SolidColour`, `MarbleTexture`, `BrickTexture` and `ImageTexture` all answer
+`value(u, v, point)`. To use your own picture (for example a logo):
+
+```powershell
+.\tools\to_texture.ps1 C:\path\to\logo.png       # -> textures\logo.ppm
+```
+
+then in a scene file: `texture logo image textures/logo.ppm` and `material logoM textured logo`.
 
 ## Type a sentence, get a picture
 
@@ -154,17 +189,17 @@ classDiagram
 
 | Topic | Where |
 |---|---|
-| Abstract class, pure virtual function | `Hittable::hit() = 0` in `hittable.h`, `Material::scatter() = 0` in `material.h` |
+| Abstract class, pure virtual function | `Hittable::hit() = 0`, `Material::scatter() = 0`, `Texture::value() = 0` |
 | Run-time polymorphism | `Scene::hit()` loops over `vector<Hittable*>`; `Camera::rayColour()` calls `rec.mat->scatter()` |
 | Virtual destructor | `~Hittable()` and `~Material()`; `Scene::clear()` deletes through base pointers |
 | Inheritance | 6 shape classes + `Scene` from `Hittable`; 5 materials from `Material` |
-| Composition | `Mesh` has a `vector<Triangle>`; `Scene` has the objects and materials |
+| Composition | `Mesh` has a `vector<Triangle>`; `Textured` has a `Texture`; `MarbleTexture` has a `Perlin`; `Scene` owns objects, materials, textures |
 | Static member functions | `Mesh::cube()`, `Mesh::pyramid()`, ... build shapes (factory) |
 | Operator overloading | `Vec3T`: `+ - * /`, unary `-`, `+= *= /=`, `[]` in `vec3.h` |
 | Friend function | `operator<<` for `Vec3T` (left operand is `std::ostream`) |
 | Virtual function with a default | `Material::emitted()` returns black; only `Light` overrides it |
 | Class templates | `Vec3T<T>` in `vec3.h`, `RayT<T>` in `ray.h` |
-| File handling | `SceneLoader` reads with `ifstream` + `getline`; `Image` writes PPM (text) and BMP (`ios::binary`) |
+| File handling | `SceneLoader` reads with `ifstream` + `getline`; `Image` writes PPM (text) and BMP (`ios::binary`); `ImageTexture` reads PPM pictures; `SceneGenerator` writes scene files |
 | Encapsulation | private data with accessors in `Vec3T`, `RayT`, `Image`, `Camera` internals |
 
 ## Scene file format
@@ -182,6 +217,16 @@ material <name> checker    <r g b> <r g b> <squareSize>
 sphere   <x y z> <radius> <material>
 plane    <px py pz> <nx ny nz> <material>
 triangle <ax ay az> <bx by bz> <cx cy cz> <material>
+sky      <top r g b> <horizon r g b>
+material <name> light      <r g b> <strength>
+material <name> textured   <textureName>
+texture  <name> marble <r g b> <vein r g b> <scale>
+texture  <name> brick  <r g b> <mortar r g b> <brickHeight>
+texture  <name> image  <file.ppm>
+box      <minX minY minZ> <maxX maxY maxZ> <material>
+cylinder <baseX baseY baseZ> <radius> <height> <material>
+cone     <baseX baseY baseZ> <radius> <height> <material>
+cube | pyramid | tetrahedron | gem | prism  <baseX baseY baseZ> <size> <turnDegrees> <material>
 ```
 
 A mistake in the file gives the line number, for example `line 7: material 'gold' is not defined above this line`.

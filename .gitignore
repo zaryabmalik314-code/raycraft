@@ -7,3 +7,4 @@ scenes/generated.txt
 textures/*.ppm
 renders/frames/
 renders/*.mp4
+!renders/lahore.mp4
