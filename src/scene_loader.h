@@ -15,6 +15,9 @@
 //   sphere   <x y z> <radius> <material>
 //   plane    <px py pz> <nx ny nz> <material>
 //   triangle <ax ay az> <bx by bz> <cx cy cz> <material>
+//   cylinder <baseX baseY baseZ> <radius> <height> <material>
+//   cone     <baseX baseY baseZ> <radius> <height> <material>
+//   cube | pyramid | tetrahedron | gem | prism  <baseX baseY baseZ> <size> <turnDegrees> <material>
 #pragma once
 
 #include <fstream>
@@ -23,7 +26,9 @@
 #include <string>
 
 #include "camera.h"
+#include "cylinder.h"
 #include "material.h"
+#include "mesh.h"
 #include "plane.h"
 #include "scene.h"
 #include "sphere.h"
@@ -82,6 +87,23 @@ public:
                 const Material* mat = findMaterial(m, lineNo);
                 if (!mat) return false;
                 scene.add(new Triangle(a, b, c, mat));
+            } else if (cmd == "cylinder" || cmd == "cone") {
+                Point3 b; double radius, height; std::string m;
+                if (!readVec(in, b) || !(in >> radius >> height >> m)) return fail(lineNo, cmd + " needs: base(x y z) radius height material");
+                const Material* mat = findMaterial(m, lineNo);
+                if (!mat) return false;
+                if (cmd == "cylinder") scene.add(new Cylinder(b, radius, height, mat));
+                else scene.add(new Cone(b, radius, height, mat));
+            } else if (cmd == "cube" || cmd == "pyramid" || cmd == "tetrahedron" || cmd == "gem" || cmd == "prism") {
+                Point3 b; double size, turn; std::string m;
+                if (!readVec(in, b) || !(in >> size >> turn >> m)) return fail(lineNo, cmd + " needs: base(x y z) size turnDegrees material");
+                const Material* mat = findMaterial(m, lineNo);
+                if (!mat) return false;
+                if (cmd == "cube") scene.add(Mesh::cube(b, size, turn, mat));
+                else if (cmd == "pyramid") scene.add(Mesh::pyramid(b, size, turn, mat));
+                else if (cmd == "tetrahedron") scene.add(Mesh::tetrahedron(b, size, turn, mat));
+                else if (cmd == "gem") scene.add(Mesh::gem(b, size, turn, mat));
+                else scene.add(Mesh::prism(b, size, turn, mat));
             } else {
                 return fail(lineNo, "unknown command '" + cmd + "'");
             }

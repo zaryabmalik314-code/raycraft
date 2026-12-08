@@ -63,11 +63,14 @@ private:
         Colour colour;
         bool randomColour;
         std::string label;     // the words that described it, e.g. "big red shiny"
+        std::string shape = "sphere";   // sphere, cube, pyramid, cylinder, cone, tetrahedron, gem, prism
     };
     struct Ball {
-        Point3 centre;
-        double radius;
+        Point3 centre;         // spheres: the centre; other shapes: the middle of the bottom
+        double radius;         // half the width, used to keep shapes apart
         std::string material;
+        std::string shape;
+        double turn;           // degrees around the vertical axis
     };
 
     // ---- parsing state ----
@@ -79,6 +82,8 @@ private:
     bool pendingHasColour = false, pendingRandom = false, pendingShiny = false, pendingRough = false;
     bool pendingHasWords = false;
     std::string pendingLabel;
+    std::string pendingShape;
+    bool pendingPlural = false;
 
     bool floorMode = false;
     std::string floorType = "plain";       // plain, checker, mirror, none
@@ -111,6 +116,8 @@ private:
         pendingColour = Colour(0, 0, 0);
         pendingHasColour = pendingRandom = pendingShiny = pendingRough = pendingHasWords = false;
         pendingLabel.clear();
+        pendingShape.clear();
+        pendingPlural = false;
     }
 
     // A short fingerprint of the words collected so far, to notice when a word changed something.
@@ -162,11 +169,29 @@ private:
             {"big", 0.8}, {"large", 0.8}, {"huge", 1.2}, {"giant", 1.5}, {"massive", 1.5}};
         return m;
     }
-    static bool isBallNoun(const std::string& w) {
-        static const char* nouns[] = {"ball", "balls", "sphere", "spheres", "orb", "orbs", "marble",
-                                      "marbles", "planet", "planets", "bubble", "bubbles", "pearl", "pearls"};
-        for (const char* n : nouns) if (w == n) return true;
-        return false;
+    // Which shape a noun names ("" if it is not a shape word).
+    static std::string shapeNoun(const std::string& w) {
+        static const std::map<std::string, std::string> m = {
+            {"ball", "sphere"}, {"balls", "sphere"}, {"sphere", "sphere"}, {"spheres", "sphere"},
+            {"orb", "sphere"}, {"orbs", "sphere"}, {"marble", "sphere"}, {"marbles", "sphere"},
+            {"planet", "sphere"}, {"planets", "sphere"}, {"bubble", "sphere"}, {"bubbles", "sphere"},
+            {"pearl", "sphere"}, {"pearls", "sphere"}, {"circle", "sphere"}, {"circles", "sphere"},
+            {"cube", "cube"}, {"cubes", "cube"}, {"box", "cube"}, {"boxes", "cube"}, {"block", "cube"},
+            {"blocks", "cube"}, {"dice", "cube"}, {"die", "cube"}, {"square", "cube"}, {"squares", "cube"},
+            {"pyramid", "pyramid"}, {"pyramids", "pyramid"},
+            {"cylinder", "cylinder"}, {"cylinders", "cylinder"}, {"tube", "cylinder"}, {"tubes", "cylinder"},
+            {"pillar", "cylinder"}, {"pillars", "cylinder"}, {"column", "cylinder"}, {"columns", "cylinder"},
+            {"can", "cylinder"}, {"cans", "cylinder"},
+            {"cone", "cone"}, {"cones", "cone"},
+            {"tetrahedron", "tetrahedron"}, {"tetrahedrons", "tetrahedron"}, {"tetrahedra", "tetrahedron"},
+            {"triangle", "tetrahedron"}, {"triangles", "tetrahedron"},
+            {"gem", "gem"}, {"gems", "gem"}, {"octahedron", "gem"}, {"octahedrons", "gem"}, {"jewel", "gem"}, {"jewels", "gem"},
+            {"prism", "prism"}, {"prisms", "prism"}, {"wedge", "prism"}, {"wedges", "prism"}};
+        auto it = m.find(w);
+        return it == m.end() ? "" : it->second;
+    }
+    static bool isPluralNoun(const std::string& w) {
+        return w == "dice" || w == "tetrahedra" || (w.size() > 1 && w.back() == 's');
     }
     static bool isFloorNoun(const std::string& w) {
         return w == "floor" || w == "ground" || w == "table" || w == "surface" || w == "plane" || w == "board";
@@ -235,7 +260,13 @@ private:
             return;
         }
         if (w == "glass" || w == "crystal" || w == "clear" || w == "transparent") { pendingKind = "glass"; pendingHasWords = true; return; }
-        if (w == "diamond" || w == "diamonds") { pendingKind = "diamond"; pendingHasWords = true; if (w == "diamonds") closeGroup(true); return; }
+        if (w == "diamond" || w == "diamonds") {    // a material, and a gem shape unless a noun follows
+            pendingKind = "diamond";
+            if (pendingShape.empty()) pendingShape = "gem";
+            if (w == "diamonds") pendingPlural = true;
+            pendingHasWords = true;
+            return;
+        }
         if (w == "water") { pendingKind = "water"; pendingHasWords = true; return; }
         if (w == "gold" || w == "golden") { pendingKind = "metal"; pendingColour = Colour(0.85, 0.65, 0.2); pendingHasColour = true; pendingHasWords = true; return; }
         if (w == "copper" || w == "bronze") { pendingKind = "metal"; pendingColour = Colour(0.75, 0.42, 0.25); pendingHasColour = true; pendingHasWords = true; return; }
@@ -254,10 +285,12 @@ private:
             return;
         }
         if (w == "colourful" || w == "colorful" || w == "rainbow" || w == "coloured" || w == "colored") { pendingRandom = true; pendingHasWords = true; return; }
-        if (isBallNoun(w)) {
+        std::string shape = shapeNoun(w);
+        if (!shape.empty()) {
             if (w == "bubble" || w == "bubbles") pendingKind = "bubble";
+            pendingShape = shape;
             pendingHasWords = true;
-            closeGroup(w.back() == 's');
+            closeGroup(isPluralNoun(w));
             return;
         }
         static const char* skip[] = {"the", "of", "in", "at", "to", "is", "are", "under", "sky", "scene",
@@ -270,6 +303,7 @@ private:
     void closeGroup(bool plural) {
         if (!pendingHasWords && pendingCount < 0) return;
         BallGroup g;
+        plural = plural || pendingPlural;
         g.count = pendingCount > 0 ? pendingCount : (plural ? 3 : 1);
         g.count = std::min(g.count, 300);
         g.radius = pendingRadius > 0 ? pendingRadius : (g.count > 20 ? 0.35 : 0.5);
@@ -277,6 +311,7 @@ private:
         g.randomColour = pendingRandom || (!pendingHasColour && g.kind == "matte");
         g.colour = pendingHasColour ? pendingColour : Colour(0.9, 0.9, 0.9);
         g.label = pendingLabel;
+        g.shape = (pendingShape.empty() || g.kind == "bubble") ? "sphere" : pendingShape;
         groups.push_back(g);
         fuzzFor.push_back(pendingRough ? 0.35 : (pendingShiny ? 0.0 : 0.08));
         clearPending();
@@ -296,6 +331,7 @@ private:
         // materials, one per group (random-colour groups get one per ball)
         std::vector<std::string> ballMaterial;
         std::vector<double> ballRadius;
+        std::vector<std::string> ballShape;
         std::ostringstream mats;
         mats << std::fixed << std::setprecision(3);
         int matId = 0;
@@ -314,13 +350,14 @@ private:
                     else if (g.kind == "glass" || g.kind == "bubble") mats << "dielectric 1.5";
                     else if (g.kind == "diamond") mats << "dielectric 2.4";
                     else if (g.kind == "water") mats << "dielectric 1.33";
-                    else if (g.kind == "light") { mats << "light " << (g.randomColour || !groupHasColour(g) ? Colour(1.0, 0.75, 0.4) : col) << " 4"; anyLight = true; }
+                    else if (g.kind == "light") { mats << "light " << (g.randomColour || !groupHasColour(g) ? Colour(1.0, 0.75, 0.4) : col) << (groupHasColour(g) ? " 1.6" : " 3"); anyLight = true; }
                     else mats << "lambertian " << col;
                     mats << '\n';
                     if (g.kind == "bubble") mats << "material " << shared << "_air dielectric 0.667\n";
                 }
                 ballMaterial.push_back(shared + (g.kind == "bubble" ? "|bubble" : ""));
                 ballRadius.push_back(g.radius * (0.9 + 0.2 * rnd()));
+                ballShape.push_back(g.shape);
             }
         }
 
@@ -338,7 +375,8 @@ private:
                 double r = ballRadius[i];
                 x += r;
                 double z = (rnd() - 0.5) * 0.6 * r;
-                balls.push_back(Ball{Point3(x, r, z), r, ballMaterial[i]});
+                double y = ballShape[i] == "sphere" ? r : 0;
+                balls.push_back(Ball{Point3(x, y, z), r, ballMaterial[i], ballShape[i], rnd() * 90});
                 x += r + 0.3;
             }
             halfWidth = width / 2;
@@ -356,8 +394,12 @@ private:
                     Point3 c((rnd() - 0.5) * side, r, (rnd() - 0.5) * side);
                     bool clear = true;
                     for (const Ball& b : balls)
-                        if ((b.centre - c).length() < b.radius + r + 0.03) { clear = false; break; }
-                    if (clear) { balls.push_back(Ball{c, r, ballMaterial[i]}); break; }
+                        if ((Point3(b.centre.x(), 0, b.centre.z()) - Point3(c.x(), 0, c.z())).length() < b.radius + r + 0.03) { clear = false; break; }
+                    if (clear) {
+                        if (ballShape[i] != "sphere") c = Point3(c.x(), 0, c.z());
+                        balls.push_back(Ball{c, r, ballMaterial[i], ballShape[i], rnd() * 90});
+                        break;
+                    }
                 }
             }
             halfWidth = side / 2;
@@ -411,8 +453,18 @@ private:
         for (const Ball& b : balls) {
             std::size_t bar = b.material.find('|');
             std::string mat = b.material.substr(0, bar);
-            out << "sphere " << b.centre << ' ' << b.radius << ' ' << mat << '\n';
-            if (bar != std::string::npos) out << "sphere " << b.centre << ' ' << b.radius * 0.9 << ' ' << mat << "_air\n";
+            double r = b.radius;
+            if (b.shape == "sphere") {
+                out << "sphere " << b.centre << ' ' << r << ' ' << mat << '\n';
+                if (bar != std::string::npos) out << "sphere " << b.centre << ' ' << r * 0.9 << ' ' << mat << "_air\n";
+            } else if (b.shape == "cylinder") {
+                out << "cylinder " << b.centre << ' ' << r * 0.8 << ' ' << r * 2.0 << ' ' << mat << '\n';
+            } else if (b.shape == "cone") {
+                out << "cone " << b.centre << ' ' << r << ' ' << r * 2.2 << ' ' << mat << '\n';
+            } else {
+                double size = b.shape == "cube" ? r * 1.5 : (b.shape == "prism" ? r * 1.6 : r * 2.0);
+                out << b.shape << ' ' << b.centre << ' ' << size << ' ' << b.turn << ' ' << mat << '\n';
+            }
         }
 
         describe(static_cast<int>(balls.size()), n);
@@ -442,12 +494,12 @@ private:
             const BallGroup& g = groups[i];
             if (i) d << ", ";
             std::string label = g.label.empty() ? (g.randomColour ? "colourful" : g.kind) : g.label;
-            std::string noun = g.kind == "bubble" ? "bubble" : "ball";
+            std::string noun = g.kind == "bubble" ? "bubble" : (g.shape == "sphere" ? "ball" : g.shape);
             if (g.label.empty() && g.kind == "bubble") label = "glass";
             d << g.count << ' ' << label << ' ' << noun << (g.count == 1 ? "" : "s");
         }
         d << " | floor: " << (floorType == "none" ? "none" : floorType) << " | sky: " << sky << " | quality: " << quality;
-        if (placed < asked) d << " | only " << placed << " of " << asked << " balls fitted";
+        if (placed < asked) d << " | only " << placed << " of " << asked << " objects fitted";
         understood = d.str();
     }
 };

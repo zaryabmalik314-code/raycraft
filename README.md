@@ -11,10 +11,14 @@ Zaryab Malik, Roll No. 069, BS-CMAI, Lahore Garrison University. OOP project, in
 ## Type a sentence, get a picture
 
 ```powershell
-.aycraft "3 glass balls and 1 gold ball on a checker floor at sunset"
-.aycraft "many colourful balls on a mirror floor"
-.aycraft "a huge glowing orange ball and 5 small chrome balls at night"
-.aycraft "two big red shiny balls and a glass bubble on grass"
+.
+aycraft "3 glass balls and 1 gold ball on a checker floor at sunset"
+.
+aycraft "many colourful balls on a mirror floor"
+.
+aycraft "a huge glowing orange ball and 5 small chrome balls at night"
+.
+aycraft "two big red shiny balls and a glass bubble on grass"
 ```
 
 ![Generator examples](renders/generator_examples.png)
