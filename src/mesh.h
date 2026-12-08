@@ -19,6 +19,14 @@ public:
                                  {-s, size, -s}, {s, size, -s}, {s, size, s}, {-s, size, s}};
         return new Mesh(v, {{0, 1, 2, 3}, {4, 5, 6, 7}, {0, 1, 5, 4}, {1, 2, 6, 5}, {2, 3, 7, 6}, {3, 0, 4, 7}}, base, yaw, mat);
     }
+    // A box of any width, height and depth (for walls and buildings), not turned.
+    static Mesh* box(const Point3& lo, const Point3& hi, const Material* mat) {
+        Point3 base((lo.x() + hi.x()) / 2, lo.y(), (lo.z() + hi.z()) / 2);
+        double w = (hi.x() - lo.x()) / 2, h = hi.y() - lo.y(), d = (hi.z() - lo.z()) / 2;
+        std::vector<Point3> v = {{-w, 0, -d}, {w, 0, -d}, {w, 0, d}, {-w, 0, d},
+                                 {-w, h, -d}, {w, h, -d}, {w, h, d}, {-w, h, d}};
+        return new Mesh(v, {{0, 1, 2, 3}, {4, 5, 6, 7}, {0, 1, 5, 4}, {1, 2, 6, 5}, {2, 3, 7, 6}, {3, 0, 4, 7}}, base, 0, mat);
+    }
     static Mesh* pyramid(const Point3& base, double size, double yaw, const Material* mat) {
         double s = size / 2;
         std::vector<Point3> v = {{-s, 0, -s}, {s, 0, -s}, {s, 0, s}, {-s, 0, s}, {0, size * 0.85, 0}};

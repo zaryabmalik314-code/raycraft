@@ -4,3 +4,6 @@ build/
 *.bmp
 renders/gen_*
 scenes/generated.txt
+textures/*.ppm
+renders/frames/
+renders/*.mp4

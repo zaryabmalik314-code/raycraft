@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "hittable.h"
+#include "texture.h"
 #include "ray.h"
 #include "utils.h"
 #include "vec3.h"
@@ -116,6 +117,24 @@ public:
 private:
     Colour even, odd;
     double scale;
+};
+
+// Matte surface whose colour comes from a Texture (marble, bricks, a picture, ...).
+// Composition: the material HAS a texture; it does not know which kind.
+class Textured : public Material {
+public:
+    Textured(const Texture* texture) : texture(texture) {}
+
+    bool scatter(const Ray&, const HitRecord& rec, Colour& attenuation, Ray& scattered) const override {
+        Vec3 direction = rec.normal + randomUnitVector();
+        if (direction.nearZero()) direction = rec.normal;
+        scattered = Ray(rec.p, direction);
+        attenuation = texture->value(rec.u, rec.v, rec.p);
+        return true;
+    }
+
+private:
+    const Texture* texture;
 };
 
 // Glowing surface: gives off light and does not bounce rays. Overrides emitted() as well as scatter().

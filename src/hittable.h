@@ -12,6 +12,7 @@ struct HitRecord {
     Point3 p;          // where the hit happened
     Vec3 normal;       // surface direction at that point (always points against the ray)
     double t = 0.0;    // how far along the ray
+    double u = 0.0, v = 0.0;   // position on the surface (0..1), used to place picture textures
     bool frontFace = true;
     const Material* mat = nullptr;   // what the surface is made of
 

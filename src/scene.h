@@ -20,6 +20,7 @@ public:
 
     // The scene also owns the materials, so several objects can share one.
     const Material* addMaterial(Material* m) { materials.push_back(m); return m; }
+    const Texture* addTexture(Texture* t) { textures.push_back(t); return t; }
     int size() const { return static_cast<int>(objects.size()); }
 
     void clear() {
@@ -29,6 +30,9 @@ public:
         for (Material* m : materials)
             delete m;     // ~Material is virtual too
         materials.clear();
+        for (Texture* t : textures)
+            delete t;     // and ~Texture
+        textures.clear();
     }
 
     // The heart of polymorphism: one loop, every kind of shape.
@@ -51,4 +55,5 @@ public:
 private:
     std::vector<Hittable*> objects;
     std::vector<Material*> materials;
+    std::vector<Texture*> textures;
 };

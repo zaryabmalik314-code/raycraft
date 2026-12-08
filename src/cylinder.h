@@ -37,6 +37,8 @@ public:
                     rec.t = t;
                     rec.p = p;
                     rec.setFaceNormal(r, Vec3(p.x() - base.x(), 0, p.z() - base.z()) / radius);
+                    rec.u = (std::atan2(p.z() - base.z(), p.x() - base.x()) + 3.14159265358979) / (2 * 3.14159265358979);
+                    rec.v = y / height;
                     break;
                 }
             }

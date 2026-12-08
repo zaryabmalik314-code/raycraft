@@ -12,6 +12,11 @@
 //   material <name> dielectric <refractionIndex>
 //   material <name> checker    <r g b> <r g b> <squareSize>
 //   material <name> light      <r g b> <strength>
+//   texture  <name> marble <r g b> <vein r g b> <scale>
+//   texture  <name> brick  <r g b> <mortar r g b> <brickHeight>
+//   texture  <name> image  <file.ppm>
+//   material <name> textured <textureName>
+//   box      <minX minY minZ> <maxX maxY maxZ> <material>
 //   sphere   <x y z> <radius> <material>
 //   plane    <px py pz> <nx ny nz> <material>
 //   triangle <ax ay az> <bx by bz> <cx cy cz> <material>
@@ -41,6 +46,7 @@ public:
         if (!file.is_open()) return fail(0, "cannot open file '" + path + "'");
 
         materials.clear();
+        textures.clear();
         std::string line;
         int lineNo = 0;
 
@@ -66,6 +72,14 @@ public:
                 if (!(in >> camera.defocusAngle >> camera.focusDistance)) return fail(lineNo, "lens needs: blurAngle focusDistance");
             } else if (cmd == "sky") {
                 if (!readVec(in, camera.skyTop) || !readVec(in, camera.skyBottom)) return fail(lineNo, "sky needs: top(r g b) horizon(r g b)");
+            } else if (cmd == "texture") {
+                if (!readTexture(in, scene, lineNo)) return false;
+            } else if (cmd == "box") {
+                Point3 lo, hi; std::string m;
+                if (!readVec(in, lo) || !readVec(in, hi) || !(in >> m)) return fail(lineNo, "box needs: min(x y z) max(x y z) material");
+                const Material* mat = findMaterial(m, lineNo);
+                if (!mat) return false;
+                scene.add(Mesh::box(lo, hi, mat));
             } else if (cmd == "material") {
                 if (!readMaterial(in, scene, lineNo)) return false;
             } else if (cmd == "sphere") {
@@ -115,6 +129,7 @@ public:
 
 private:
     std::map<std::string, const Material*> materials;   // name -> material, for this file only
+    std::map<std::string, const Texture*> textures;     // name -> texture, for this file only
     std::string errorMessage;
 
     bool fail(int lineNo, const std::string& msg) {
@@ -150,6 +165,12 @@ private:
             Colour a, b; double size;
             if (!readVec(in, a) || !readVec(in, b) || !(in >> size)) return fail(lineNo, "checker needs: r g b  r g b  squareSize");
             m = new Checker(a, b, size);
+        } else if (type == "textured") {
+            std::string t;
+            if (!(in >> t)) return fail(lineNo, "textured needs: textureName");
+            auto it = textures.find(t);
+            if (it == textures.end()) return fail(lineNo, "texture '" + t + "' is not defined above this line");
+            m = new Textured(it->second);
         } else if (type == "light") {
             Colour c; double strength;
             if (!readVec(in, c) || !(in >> strength)) return fail(lineNo, "light needs: r g b strength");
@@ -158,6 +179,32 @@ private:
             return fail(lineNo, "unknown material type '" + type + "'");
         }
         materials[name] = scene.addMaterial(m);
+        return true;
+    }
+
+    bool readTexture(std::istringstream& in, Scene& scene, int lineNo) {
+        std::string name, type;
+        if (!(in >> name >> type)) return fail(lineNo, "texture needs: name type ...");
+        Texture* t = nullptr;
+        if (type == "marble" || type == "brick") {
+            Colour a, b; double size;
+            if (!readVec(in, a) || !readVec(in, b) || !(in >> size)) return fail(lineNo, type + " needs: r g b  r g b  size");
+            if (type == "marble") t = new MarbleTexture(a, b, size);
+            else t = new BrickTexture(a, b, size);
+        } else if (type == "image") {
+            std::string file;
+            if (!(in >> file)) return fail(lineNo, "image needs: file.ppm");
+            ImageTexture* img = new ImageTexture(file);
+            if (!img->ok()) { delete img; return fail(lineNo, "cannot read picture '" + file + "' (needs a .ppm file, see tools/to_texture.ps1)"); }
+            t = img;
+        } else if (type == "solid") {
+            Colour c;
+            if (!readVec(in, c)) return fail(lineNo, "solid needs: r g b");
+            t = new SolidColour(c);
+        } else {
+            return fail(lineNo, "unknown texture type '" + type + "'");
+        }
+        textures[name] = scene.addTexture(t);
         return true;
     }
 

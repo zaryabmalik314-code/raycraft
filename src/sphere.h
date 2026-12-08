@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "hittable.h"
+#include "utils.h"
 
 class Sphere : public Hittable {
 public:
@@ -32,7 +33,11 @@ public:
 
         rec.t = root;
         rec.p = r.at(root);
-        rec.setFaceNormal(r, (rec.p - centre) / radius);
+        Vec3 outward = (rec.p - centre) / radius;
+        rec.setFaceNormal(r, outward);
+        // Like a globe: u goes around (longitude), v goes from bottom to top (latitude).
+        rec.u = (std::atan2(-outward.z(), outward.x()) + PI) / (2 * PI);
+        rec.v = std::acos(-outward.y()) / PI;
         rec.mat = mat;
         return true;
     }

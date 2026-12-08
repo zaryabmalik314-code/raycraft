@@ -23,6 +23,8 @@ public:
         rec.t = t;
         rec.p = r.at(t);
         rec.setFaceNormal(r, normal);
+        rec.u = rec.p.x() / 4.0;   // a picture repeats every 4 units across the floor
+        rec.v = rec.p.z() / 4.0;
         rec.mat = mat;
         return true;
     }
