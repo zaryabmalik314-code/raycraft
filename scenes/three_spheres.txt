@@ -1,0 +1,16 @@
+# RayCraft - three spheres, one of each material
+image   400 16 9
+quality 100 50
+camera  -2 2 1    0 0 -1    30
+
+material ground lambertian 0.8 0.8 0.0
+material centre lambertian 0.1 0.2 0.5
+material glass  dielectric 1.5
+material bubble dielectric 0.6667     # 1/1.5: an air bubble inside the glass
+material gold   metal      0.8 0.6 0.2   0.3
+
+sphere  0 -100.5 -1   100    ground
+sphere  0 0 -1.2      0.5    centre
+sphere -1 0 -1        0.5    glass
+sphere -1 0 -1        0.4    bubble
+sphere  1 0 -1        0.5    gold

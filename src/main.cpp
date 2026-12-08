@@ -1,43 +1,38 @@
-// RayCraft - Day 5: metal and glass. Three materials, one virtual function.
+// RayCraft - render a scene described in a text file.
+//
+//   raycraft <scene file> <output name>
+//   raycraft scenes/hero.txt renders/hero      ->  renders/hero.ppm and renders/hero.bmp
+#include <chrono>
 #include <iostream>
+#include <string>
 
 #include "camera.h"
-#include "material.h"
-#include "plane.h"
 #include "scene.h"
-#include "sphere.h"
+#include "scene_loader.h"
 
-int main() {
+int main(int argc, char* argv[]) {
+    std::string scenePath = argc > 1 ? argv[1] : "scenes/three_spheres.txt";
+    std::string outName = argc > 2 ? argv[2] : "renders/output";
+
     Scene world;
-
-    const Material* ground = world.addMaterial(new Lambertian(Colour(0.8, 0.8, 0.0)));
-    const Material* matte  = world.addMaterial(new Lambertian(Colour(0.1, 0.2, 0.5)));
-    const Material* glass  = world.addMaterial(new Dielectric(1.5));
-    const Material* bubble = world.addMaterial(new Dielectric(1.0 / 1.5));   // air inside glass: a hollow sphere
-    const Material* gold   = world.addMaterial(new Metal(Colour(0.8, 0.6, 0.2), 0.15));
-
-    world.add(new Sphere(Point3(0, -100.5, -1), 100, ground));
-    world.add(new Sphere(Point3(0, 0, -1.2), 0.5, matte));
-    world.add(new Sphere(Point3(-1, 0, -1), 0.5, glass));
-    world.add(new Sphere(Point3(-1, 0, -1), 0.4, bubble));
-    world.add(new Sphere(Point3(1, 0, -1), 0.5, gold));
-
     Camera cam;
-    cam.imageWidth = 600;
-    cam.samplesPerPixel = 200;
-    cam.maxDepth = 50;
-    cam.vfov = 45;
-    cam.lookFrom = Point3(-2, 1.4, 1.5);
-    cam.lookAt = Point3(0, 0, -1);
-    cam.defocusAngle = 1.2;
-    cam.focusDistance = 3.0;
+    SceneLoader loader;
 
-    Image image = cam.render(world);
-
-    if (!image.savePPM("renders/day5_materials.ppm") || !image.saveBMP("renders/day5_materials.bmp")) {
-        std::cerr << "Could not write to the renders folder.\n";
+    if (!loader.load(scenePath, world, cam)) {
+        std::cerr << scenePath << ": " << loader.error() << '\n';
         return 1;
     }
-    std::cout << "Saved renders/day5_materials.bmp\n";
+    std::cout << "Loaded " << scenePath << " (" << world.size() << " objects), "
+              << cam.imageWidth << " px wide, " << cam.samplesPerPixel << " samples per pixel\n";
+
+    auto start = std::chrono::steady_clock::now();
+    Image image = cam.render(world);
+    double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+
+    if (!image.savePPM(outName + ".ppm") || !image.saveBMP(outName + ".bmp")) {
+        std::cerr << "Could not write " << outName << ".ppm / .bmp\n";
+        return 1;
+    }
+    std::cout << "Rendered in " << seconds << " s. Saved " << outName << ".ppm and " << outName << ".bmp\n";
     return 0;
 }
