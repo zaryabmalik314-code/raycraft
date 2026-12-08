@@ -36,3 +36,57 @@ public:
 private:
     Colour albedo;
 };
+
+// Mirror-like surface: reflection r = d - 2(d.n)n, blurred by "fuzz" (0 = perfect mirror).
+class Metal : public Material {
+public:
+    Metal(const Colour& albedo, double fuzz) : albedo(albedo), fuzz(fuzz < 1 ? fuzz : 1) {}
+
+    bool scatter(const Ray& in, const HitRecord& rec, Colour& attenuation, Ray& scattered) const override {
+        Vec3 reflected = reflect(in.direction(), rec.normal);
+        reflected = unitVector(reflected) + (fuzz * randomUnitVector());
+        scattered = Ray(rec.p, reflected);
+        attenuation = albedo;
+        return dot(scattered.direction(), rec.normal) > 0;   // fuzz pushed it under the surface: absorb
+    }
+
+private:
+    Colour albedo;
+    double fuzz;
+};
+
+// Glass / water: the ray bends (Snell's law) or reflects, depending on the angle.
+class Dielectric : public Material {
+public:
+    Dielectric(double refractionIndex) : refractionIndex(refractionIndex) {}
+
+    bool scatter(const Ray& in, const HitRecord& rec, Colour& attenuation, Ray& scattered) const override {
+        attenuation = Colour(1.0, 1.0, 1.0);   // clear glass absorbs nothing
+        double ri = rec.frontFace ? (1.0 / refractionIndex) : refractionIndex;
+
+        Vec3 unitDirection = unitVector(in.direction());
+        double cosTheta = std::fmin(dot(-unitDirection, rec.normal), 1.0);
+        double sinTheta = std::sqrt(1.0 - cosTheta * cosTheta);
+
+        // Snell: n1 sin(t1) = n2 sin(t2). If sin(t2) would exceed 1, the ray cannot leave: total internal reflection.
+        bool cannotRefract = ri * sinTheta > 1.0;
+        Vec3 direction;
+        if (cannotRefract || reflectance(cosTheta, ri) > randomDouble())
+            direction = reflect(unitDirection, rec.normal);
+        else
+            direction = refract(unitDirection, rec.normal, ri);
+
+        scattered = Ray(rec.p, direction);
+        return true;
+    }
+
+private:
+    double refractionIndex;
+
+    // Schlick's approximation: glass reflects more when you look at it from a steep angle.
+    static double reflectance(double cosine, double ri) {
+        double r0 = (1 - ri) / (1 + ri);
+        r0 = r0 * r0;
+        return r0 + (1 - r0) * std::pow(1 - cosine, 5);
+    }
+};

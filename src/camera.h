@@ -28,6 +28,8 @@ public:
     Point3 lookFrom = Point3(0, 0, 0);
     Point3 lookAt = Point3(0, 0, -1);
     Vec3 vup = Vec3(0, 1, 0);        // which way is "up" for the camera
+    double defocusAngle = 0;         // lens blur: 0 = everything sharp
+    double focusDistance = 0;        // distance that is perfectly sharp (0 = the lookAt point)
 
     Image render(const Hittable& world) {
         initialise();
@@ -67,12 +69,14 @@ private:
     Point3 pixel00;           // centre of the top-left pixel
     Vec3 pixelDeltaU;         // step to the next pixel right
     Vec3 pixelDeltaV;         // step to the next pixel down
+    Vec3 defocusDiskU;        // lens radius along the camera's right axis
+    Vec3 defocusDiskV;        // lens radius along the camera's up axis
 
     void initialise() {
         imageHeight = std::max(1, static_cast<int>(imageWidth / aspectRatio));
         centre = lookFrom;
 
-        double focalLength = (lookFrom - lookAt).length();
+        double focalLength = focusDistance > 0 ? focusDistance : (lookFrom - lookAt).length();
         double h = std::tan(degreesToRadians(vfov) / 2);
         double viewportHeight = 2 * h * focalLength;
         double viewportWidth = viewportHeight * (double(imageWidth) / imageHeight);
@@ -89,6 +93,10 @@ private:
 
         Point3 upperLeft = centre - focalLength * w - viewportU / 2 - viewportV / 2;
         pixel00 = upperLeft + 0.5 * (pixelDeltaU + pixelDeltaV);
+
+        double defocusRadius = focalLength * std::tan(degreesToRadians(defocusAngle / 2));
+        defocusDiskU = u * defocusRadius;
+        defocusDiskV = v * defocusRadius;
     }
 
     // A ray through a random point inside pixel (x, y). Averaging many of these smooths the edges.
@@ -96,7 +104,14 @@ private:
         double ox = randomDouble() - 0.5;
         double oy = randomDouble() - 0.5;
         Point3 sample = pixel00 + ((x + ox) * pixelDeltaU) + ((y + oy) * pixelDeltaV);
-        return Ray(centre, sample - centre);
+
+        // With lens blur on, rays start from a random point on a small disk instead of one point.
+        Point3 origin = centre;
+        if (defocusAngle > 0) {
+            Vec3 p = randomInUnitDisk();
+            origin = centre + (p.x() * defocusDiskU) + (p.y() * defocusDiskV);
+        }
+        return Ray(origin, sample - origin);
     }
 
     // Follow a ray through the scene. Each bounce asks the hit surface's Material what happens
