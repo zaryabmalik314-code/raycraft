@@ -1,12 +1,19 @@
-// RayCraft - Day 1: send one ray through every pixel and colour it by direction (a sky gradient).
+// RayCraft - Day 2: one sphere, shaded by its surface normal.
 #include <iostream>
 
+#include "hittable.h"
 #include "image.h"
 #include "ray.h"
+#include "sphere.h"
 #include "vec3.h"
 
-// Colour seen along a ray. Day 1: nothing in the scene yet, so every ray sees the sky.
-Colour rayColour(const Ray& r) {
+// Colour seen along a ray.
+Colour rayColour(const Ray& r, const Hittable& object) {
+    HitRecord rec;
+    if (object.hit(r, 0.0, 1e30, rec)) {
+        // Map the normal (-1..1 per axis) to a colour (0..1 per channel).
+        return 0.5 * (rec.normal + Colour(1, 1, 1));
+    }
     Vec3 dir = unitVector(r.direction());
     double a = 0.5 * (dir.y() + 1.0);                        // -1..1  ->  0..1
     return (1.0 - a) * Colour(1.0, 1.0, 1.0) + a * Colour(0.5, 0.7, 1.0);   // white at the bottom, blue at the top
@@ -18,6 +25,9 @@ int main() {
     const int width = 400;
     const int height = static_cast<int>(width / aspectRatio);
     Image image(width, height);
+
+    // ---- scene: one sphere, used through a base-class pointer ----
+    Hittable* object = new Sphere(Point3(0, 0, -1), 0.5);
 
     // ---- camera ----
     const double focalLength = 1.0;
@@ -39,18 +49,20 @@ int main() {
         for (int x = 0; x < width; x++) {
             Point3 pixelCentre = firstPixel + (x * pixelDeltaU) + (y * pixelDeltaV);
             Ray r(cameraCentre, pixelCentre - cameraCentre);
-            image.setPixel(x, y, rayColour(r));
+            image.setPixel(x, y, rayColour(r, *object));
         }
     }
     std::clog << "\rDone.                 \n";
 
+    delete object;   // runs ~Sphere then ~Hittable, because ~Hittable is virtual
+
     // ---- save ----
-    bool ok = image.savePPM("renders/day1_gradient.ppm") && image.saveBMP("renders/day1_gradient.bmp");
+    bool ok = image.savePPM("renders/day2_sphere.ppm") && image.saveBMP("renders/day2_sphere.bmp");
     if (!ok) {
         std::cerr << "Could not write to the renders folder.\n";
         return 1;
     }
-    std::cout << "Saved renders/day1_gradient.ppm and renders/day1_gradient.bmp\n";
+    std::cout << "Saved renders/day2_sphere.ppm and renders/day2_sphere.bmp\n";
     std::cout << "Sample Vec3 print (friend operator<<): " << Vec3(1, 2, 3) << '\n';
     return 0;
 }
