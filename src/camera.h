@@ -30,6 +30,8 @@ public:
     Vec3 vup = Vec3(0, 1, 0);        // which way is "up" for the camera
     double defocusAngle = 0;         // lens blur: 0 = everything sharp
     double focusDistance = 0;        // distance that is perfectly sharp (0 = the lookAt point)
+    Colour skyTop = Colour(0.5, 0.7, 1.0);     // sky colour straight up
+    Colour skyBottom = Colour(1.0, 1.0, 1.0);  // sky colour at the horizon
 
     Image render(const Hittable& world) {
         initialise();
@@ -121,15 +123,17 @@ private:
 
         HitRecord rec;
         if (world.hit(r, 0.001, INF, rec)) {      // 0.001 stops a ray re-hitting the point it left from
+            if (!rec.mat) return Colour(0, 0, 0);
             Ray scattered;
             Colour attenuation;
-            if (rec.mat && rec.mat->scatter(r, rec, attenuation, scattered))
-                return attenuation * rayColour(scattered, depth - 1, world);
-            return Colour(0, 0, 0);
+            Colour glow = rec.mat->emitted();     // black for everything except Light
+            if (rec.mat->scatter(r, rec, attenuation, scattered))
+                return glow + attenuation * rayColour(scattered, depth - 1, world);
+            return glow;
         }
 
         Vec3 dir = unitVector(r.direction());
         double a = 0.5 * (dir.y() + 1.0);
-        return (1.0 - a) * Colour(1.0, 1.0, 1.0) + a * Colour(0.5, 0.7, 1.0);
+        return (1.0 - a) * skyBottom + a * skyTop;
     }
 };

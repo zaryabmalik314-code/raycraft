@@ -8,6 +8,33 @@ It reads a scene from a text file, follows rays of light from a camera through e
 
 Zaryab Malik, Roll No. 069, BS-CMAI, Lahore Garrison University. OOP project, instructor Ms. Fizza Shabbir.
 
+## Type a sentence, get a picture
+
+```powershell
+.aycraft "3 glass balls and 1 gold ball on a checker floor at sunset"
+.aycraft "many colourful balls on a mirror floor"
+.aycraft "a huge glowing orange ball and 5 small chrome balls at night"
+.aycraft "two big red shiny balls and a glass bubble on grass"
+```
+
+![Generator examples](renders/generator_examples.png)
+
+`SceneGenerator` (`src/scene_generator.h`) reads the sentence word by word and writes an ordinary scene file
+(`scenes/generated.txt`), which the normal `SceneLoader` then renders. No AI model: it is a word parser.
+
+| Kind of word | Words it knows |
+|---|---|
+| How many | 1, 2, 3 ..., a, two, few, several, dozen, many, hundred |
+| Size | tiny, small, big, large, huge, giant |
+| Colour | red, green, blue, yellow, orange, purple, pink, white, black, grey, cyan, brown, colourful / rainbow |
+| Material | glass, crystal, diamond, water, bubble, gold, silver, copper, chrome, mirror, metal, shiny, rough, matte, glowing / neon |
+| Thing | ball, sphere, orb, marble, planet, bubble, pearl |
+| Floor (after "on") | checker, mirror, grass, sand, snow, wood, lake, any colour; "in space" for no floor |
+| Sky | sunset, night, space, cloudy, day |
+| Quality | quick, hd |
+
+It prints what it understood and any words it did not.
+
 ## Build and run
 
 Needs g++ with C++17 (on Windows: `winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT`, then open a new terminal).
@@ -107,6 +134,7 @@ classDiagram
 | Inheritance | 3 shapes + `Scene` from `Hittable`; 4 materials from `Material` |
 | Operator overloading | `Vec3T`: `+ - * /`, unary `-`, `+= *= /=`, `[]` in `vec3.h` |
 | Friend function | `operator<<` for `Vec3T` (left operand is `std::ostream`) |
+| Virtual function with a default | `Material::emitted()` returns black; only `Light` overrides it |
 | Class templates | `Vec3T<T>` in `vec3.h`, `RayT<T>` in `ray.h` |
 | File handling | `SceneLoader` reads with `ifstream` + `getline`; `Image` writes PPM (text) and BMP (`ios::binary`) |
 | Encapsulation | private data with accessors in `Vec3T`, `RayT`, `Image`, `Camera` internals |

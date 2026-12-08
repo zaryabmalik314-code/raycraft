@@ -25,5 +25,6 @@ if ($LASTEXITCODE -ne 0) { Write-Host "Render failed" -ForegroundColor Red; exit
 # Optional: also save a PNG if ffmpeg is installed.
 if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
     ffmpeg -y -loglevel error -i "$out.bmp" "$out.png"
-    Write-Host "Also saved $out.png"
+    if ($LASTEXITCODE -eq 0) { Write-Host "Also saved $out.png" }
+    else { Write-Host "Could not write $out.png (is it open in Photos?). The .bmp is saved." -ForegroundColor Yellow }
 }

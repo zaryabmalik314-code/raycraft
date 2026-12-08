@@ -2,3 +2,5 @@ build/
 *.exe
 *.ppm
 *.bmp
+renders/gen_*
+scenes/generated.txt

@@ -18,6 +18,10 @@ public:
     //   scattered   - the new ray leaving the surface
     // Returns false if the ray is absorbed.
     virtual bool scatter(const Ray& in, const HitRecord& rec, Colour& attenuation, Ray& scattered) const = 0;
+
+    // Light given off by the surface. Normal virtual (not pure) with a default of "no light":
+    // only Light overrides it, every other material keeps the default.
+    virtual Colour emitted() const { return Colour(0, 0, 0); }
 };
 
 // Matte surface: light bounces off in a random direction (Lambert's cosine law).
@@ -112,4 +116,16 @@ public:
 private:
     Colour even, odd;
     double scale;
+};
+
+// Glowing surface: gives off light and does not bounce rays. Overrides emitted() as well as scatter().
+class Light : public Material {
+public:
+    Light(const Colour& colour, double strength) : glow(colour * strength) {}
+
+    bool scatter(const Ray&, const HitRecord&, Colour&, Ray&) const override { return false; }
+    Colour emitted() const override { return glow; }
+
+private:
+    Colour glow;
 };

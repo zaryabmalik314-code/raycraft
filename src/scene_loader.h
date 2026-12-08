@@ -6,10 +6,12 @@
 //   quality  <samplesPerPixel> <maxBounces>
 //   camera   <fromX fromY fromZ>  <atX atY atZ>  <fieldOfView>
 //   lens     <blurAngle> <focusDistance>
+//   sky      <top r g b> <horizon r g b>
 //   material <name> lambertian <r g b>
 //   material <name> metal      <r g b> <fuzz>
 //   material <name> dielectric <refractionIndex>
 //   material <name> checker    <r g b> <r g b> <squareSize>
+//   material <name> light      <r g b> <strength>
 //   sphere   <x y z> <radius> <material>
 //   plane    <px py pz> <nx ny nz> <material>
 //   triangle <ax ay az> <bx by bz> <cx cy cz> <material>
@@ -57,6 +59,8 @@ public:
                     return fail(lineNo, "camera needs: from(x y z) at(x y z) fov");
             } else if (cmd == "lens") {
                 if (!(in >> camera.defocusAngle >> camera.focusDistance)) return fail(lineNo, "lens needs: blurAngle focusDistance");
+            } else if (cmd == "sky") {
+                if (!readVec(in, camera.skyTop) || !readVec(in, camera.skyBottom)) return fail(lineNo, "sky needs: top(r g b) horizon(r g b)");
             } else if (cmd == "material") {
                 if (!readMaterial(in, scene, lineNo)) return false;
             } else if (cmd == "sphere") {
@@ -124,6 +128,10 @@ private:
             Colour a, b; double size;
             if (!readVec(in, a) || !readVec(in, b) || !(in >> size)) return fail(lineNo, "checker needs: r g b  r g b  squareSize");
             m = new Checker(a, b, size);
+        } else if (type == "light") {
+            Colour c; double strength;
+            if (!readVec(in, c) || !(in >> strength)) return fail(lineNo, "light needs: r g b strength");
+            m = new Light(c, strength);
         } else {
             return fail(lineNo, "unknown material type '" + type + "'");
         }
