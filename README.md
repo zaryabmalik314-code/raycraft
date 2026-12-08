@@ -11,17 +11,16 @@ Zaryab Malik, Roll No. 069, BS-CMAI, Lahore Garrison University. OOP project, in
 ## Type a sentence, get a picture
 
 ```powershell
-.
-aycraft "3 glass balls and 1 gold ball on a checker floor at sunset"
-.
-aycraft "many colourful balls on a mirror floor"
-.
-aycraft "a huge glowing orange ball and 5 small chrome balls at night"
-.
-aycraft "two big red shiny balls and a glass bubble on grass"
+.\raycraft "3 glass balls and 1 gold ball on a checker floor at sunset"
+.\raycraft "many colourful balls on a mirror floor"
+.\raycraft "a huge glowing orange ball and 5 small chrome balls at night"
+.\raycraft "two big red shiny balls and a glass bubble on grass"
+.\raycraft "a glass pyramid next to 2 gold cubes on a checker floor at sunset"
+.\raycraft "a diamond and 3 glowing pink cylinders at night"
 ```
 
 ![Generator examples](renders/generator_examples.png)
+![Generator shapes](renders/generator_shapes.png)
 
 `SceneGenerator` (`src/scene_generator.h`) reads the sentence word by word and writes an ordinary scene file
 (`scenes/generated.txt`), which the normal `SceneLoader` then renders. No AI model: it is a word parser.
@@ -32,7 +31,7 @@ aycraft "two big red shiny balls and a glass bubble on grass"
 | Size | tiny, small, big, large, huge, giant |
 | Colour | red, green, blue, yellow, orange, purple, pink, white, black, grey, cyan, brown, colourful / rainbow |
 | Material | glass, crystal, diamond, water, bubble, gold, silver, copper, chrome, mirror, metal, shiny, rough, matte, glowing / neon |
-| Thing | ball, sphere, orb, marble, planet, bubble, pearl |
+| Shape | ball / sphere / orb, cube / box / block, pyramid, cylinder / pillar / tube, cone, tetrahedron / triangle, gem / diamond, prism / wedge |
 | Floor (after "on") | checker, mirror, grass, sand, snow, wood, lake, any colour; "in space" for no floor |
 | Sky | sunset, night, space, cloudy, day |
 | Quality | quick, hd |
@@ -65,6 +64,22 @@ Output is written as both `.ppm` (plain text) and `.bmp` (opens in Windows Photo
 
 The renderer uses every CPU core (one thread per core, rows shared between them).
 
+## Shapes
+
+| Shape | Class | Scene file line |
+|---|---|---|
+| Sphere | `Sphere` | `sphere <x y z> <radius> <material>` |
+| Flat floor | `Plane` | `plane <point> <normal> <material>` |
+| Triangle | `Triangle` | `triangle <a> <b> <c> <material>` |
+| Cylinder | `Cylinder` | `cylinder <base x y z> <radius> <height> <material>` |
+| Cone | `Cone` | `cone <base x y z> <radius> <height> <material>` |
+| Cube, pyramid, tetrahedron, gem, prism | `Mesh` (made of `Triangle`s) | `cube <base x y z> <size> <turnDegrees> <material>` (same for the others) |
+
+![All shapes](renders/shapes.png)
+
+`scenes/shapes.txt` has one of each. `Cylinder` and `Cone` solve their own quadratic, like `Sphere`.
+`Mesh` holds a list of triangles (composition) and builds each shape in a static factory function such as `Mesh::cube()`.
+
 ## Class design
 
 Two abstract classes carry the whole program. The renderer only ever talks to `Hittable` and `Material`; it never knows which shape or material it is dealing with.
@@ -83,6 +98,9 @@ classDiagram
     class Sphere
     class Plane
     class Triangle
+    class Cylinder
+    class Cone
+    class Mesh
     class Scene {
         -vector~Hittable*~ objects
         -vector~Material*~ materials
@@ -92,6 +110,10 @@ classDiagram
     Hittable <|-- Sphere
     Hittable <|-- Plane
     Hittable <|-- Triangle
+    Hittable <|-- Cylinder
+    Hittable <|-- Cone
+    Hittable <|-- Mesh
+    Mesh *-- Triangle
     Hittable <|-- Scene
 
     class Material {
@@ -135,7 +157,9 @@ classDiagram
 | Abstract class, pure virtual function | `Hittable::hit() = 0` in `hittable.h`, `Material::scatter() = 0` in `material.h` |
 | Run-time polymorphism | `Scene::hit()` loops over `vector<Hittable*>`; `Camera::rayColour()` calls `rec.mat->scatter()` |
 | Virtual destructor | `~Hittable()` and `~Material()`; `Scene::clear()` deletes through base pointers |
-| Inheritance | 3 shapes + `Scene` from `Hittable`; 4 materials from `Material` |
+| Inheritance | 6 shape classes + `Scene` from `Hittable`; 5 materials from `Material` |
+| Composition | `Mesh` has a `vector<Triangle>`; `Scene` has the objects and materials |
+| Static member functions | `Mesh::cube()`, `Mesh::pyramid()`, ... build shapes (factory) |
 | Operator overloading | `Vec3T`: `+ - * /`, unary `-`, `+= *= /=`, `[]` in `vec3.h` |
 | Friend function | `operator<<` for `Vec3T` (left operand is `std::ostream`) |
 | Virtual function with a default | `Material::emitted()` returns black; only `Light` overrides it |
