@@ -12,6 +12,7 @@
 
 #include "hittable.h"
 #include "image.h"
+#include "material.h"
 #include "ray.h"
 #include "utils.h"
 #include "vec3.h"
@@ -22,6 +23,7 @@ public:
     double aspectRatio = 16.0 / 9.0;
     int imageWidth = 400;
     int samplesPerPixel = 10;        // rays per pixel: more = smoother edges, slower
+    int maxDepth = 10;               // how many times a ray may bounce
     double vfov = 90;                // vertical field of view in degrees
     Point3 lookFrom = Point3(0, 0, 0);
     Point3 lookAt = Point3(0, 0, -1);
@@ -40,7 +42,7 @@ public:
                 for (int x = 0; x < imageWidth; x++) {
                     Colour sum(0, 0, 0);
                     for (int s = 0; s < samplesPerPixel; s++)
-                        sum += rayColour(getRay(x, y), world);
+                        sum += rayColour(getRay(x, y), maxDepth, world);
                     image.setPixel(x, y, sum / samplesPerPixel);
                 }
                 int done = ++rowsDone;
@@ -97,10 +99,19 @@ private:
         return Ray(centre, sample - centre);
     }
 
-    Colour rayColour(const Ray& r, const Hittable& world) const {
+    // Follow a ray through the scene. Each bounce asks the hit surface's Material what happens
+    // next - Lambertian, Metal and Dielectric all answer through the same virtual function.
+    Colour rayColour(const Ray& r, int depth, const Hittable& world) const {
+        if (depth <= 0) return Colour(0, 0, 0);   // bounced too many times: no light left
+
         HitRecord rec;
-        if (world.hit(r, 0.001, INF, rec))
-            return 0.5 * (rec.normal + Colour(1, 1, 1));
+        if (world.hit(r, 0.001, INF, rec)) {      // 0.001 stops a ray re-hitting the point it left from
+            Ray scattered;
+            Colour attenuation;
+            if (rec.mat && rec.mat->scatter(r, rec, attenuation, scattered))
+                return attenuation * rayColour(scattered, depth - 1, world);
+            return Colour(0, 0, 0);
+        }
 
         Vec3 dir = unitVector(r.direction());
         double a = 0.5 * (dir.y() + 1.0);

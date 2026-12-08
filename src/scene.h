@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "hittable.h"
+#include "material.h"
 
 class Scene : public Hittable {
 public:
@@ -16,12 +17,18 @@ public:
     Scene& operator=(const Scene&) = delete;
 
     void add(Hittable* object) { objects.push_back(object); }
+
+    // The scene also owns the materials, so several objects can share one.
+    const Material* addMaterial(Material* m) { materials.push_back(m); return m; }
     int size() const { return static_cast<int>(objects.size()); }
 
     void clear() {
         for (Hittable* object : objects)
             delete object;   // ~Hittable is virtual, so each object's own destructor runs
         objects.clear();
+        for (Material* m : materials)
+            delete m;     // ~Material is virtual too
+        materials.clear();
     }
 
     // The heart of polymorphism: one loop, every kind of shape.
@@ -43,4 +50,5 @@ public:
 
 private:
     std::vector<Hittable*> objects;
+    std::vector<Material*> materials;
 };

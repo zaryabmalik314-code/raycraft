@@ -7,7 +7,8 @@
 
 class Triangle : public Hittable {
 public:
-    Triangle(const Point3& a, const Point3& b, const Point3& c) : a(a), b(b), c(c) {}
+    Triangle(const Point3& a, const Point3& b, const Point3& c, const Material* mat)
+        : a(a), b(b), c(c), mat(mat) {}
 
     // Moller-Trumbore: finds where the ray meets the triangle's plane and checks
     // that the point lies inside all three edges, in one pass.
@@ -34,9 +35,11 @@ public:
         rec.t = t;
         rec.p = r.at(t);
         rec.setFaceNormal(r, unitVector(cross(edge1, edge2)));
+        rec.mat = mat;
         return true;
     }
 
 private:
     Point3 a, b, c;
+    const Material* mat;
 };

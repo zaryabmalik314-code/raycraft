@@ -7,7 +7,8 @@
 
 class Sphere : public Hittable {
 public:
-    Sphere(const Point3& centre, double radius) : centre(centre), radius(radius < 0 ? 0 : radius) {}
+    Sphere(const Point3& centre, double radius, const Material* mat)
+        : centre(centre), radius(radius < 0 ? 0 : radius), mat(mat) {}
 
     // Ray P(t) = A + t*b hits the sphere when |P(t) - C|^2 = r^2.
     // Expanding gives a quadratic in t:  a t^2 + 2h t + c = 0  (using h = b/2 to simplify).
@@ -32,10 +33,12 @@ public:
         rec.t = root;
         rec.p = r.at(root);
         rec.setFaceNormal(r, (rec.p - centre) / radius);
+        rec.mat = mat;
         return true;
     }
 
 private:
     Point3 centre;
     double radius;
+    const Material* mat;
 };

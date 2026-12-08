@@ -5,12 +5,15 @@
 #include "ray.h"
 #include "vec3.h"
 
+class Material;   // declared here, defined in material.h
+
 // Everything we need to know about the point where a ray hits something.
 struct HitRecord {
     Point3 p;          // where the hit happened
     Vec3 normal;       // surface direction at that point (always points against the ray)
     double t = 0.0;    // how far along the ray
     bool frontFace = true;
+    const Material* mat = nullptr;   // what the surface is made of
 
     void setFaceNormal(const Ray& r, const Vec3& outwardNormal) {
         frontFace = dot(r.direction(), outwardNormal) < 0;

@@ -2,6 +2,7 @@
 // OOP topics: encapsulation, file handling (ofstream, text mode and binary mode).
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <string>
@@ -71,6 +72,7 @@ private:
 
     // colour component in [0,1] -> byte in [0,255]
     static int toByte(double v) {
+        v = (v > 0.0) ? std::sqrt(v) : 0.0;   // gamma 2: screens expect brightness on a curve, not a straight line
         if (v < 0.0) v = 0.0;
         if (v > 0.999) v = 0.999;
         return static_cast<int>(256 * v);

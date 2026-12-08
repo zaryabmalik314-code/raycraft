@@ -8,7 +8,8 @@
 class Plane : public Hittable {
 public:
     // A plane is any point on it plus the direction it faces.
-    Plane(const Point3& point, const Vec3& normal) : point(point), normal(unitVector(normal)) {}
+    Plane(const Point3& point, const Vec3& normal, const Material* mat)
+        : point(point), normal(unitVector(normal)), mat(mat) {}
 
     // Points X on the plane satisfy  (X - point) . normal = 0.
     // Put in X = A + t*b and solve for t.
@@ -22,10 +23,12 @@ public:
         rec.t = t;
         rec.p = r.at(t);
         rec.setFaceNormal(r, normal);
+        rec.mat = mat;
         return true;
     }
 
 private:
     Point3 point;
     Vec3 normal;
+    const Material* mat;
 };
