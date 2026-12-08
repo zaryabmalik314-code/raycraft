@@ -1,0 +1,15 @@
+# RayCraft hero scene - metal, glass and matte spheres on a checkered floor
+image   800 16 9
+quality 200 50
+camera  -1.5 1.6 5    0.4 0.8 -1    35
+lens    0.3 6
+
+material floor  checker    0.90 0.90 0.90   0.20 0.20 0.22   0.8
+material glass  dielectric 1.5
+material steel  metal      0.85 0.85 0.88   0.0
+material orange lambertian 0.90 0.42 0.08
+
+plane   0 0 0    0 1 0    floor
+sphere  -1.4 1.0 -2.2   1.0   steel
+sphere   0.4 0.8 -0.3   0.8   glass
+sphere   2.4 0.9 -1.8   0.9   orange

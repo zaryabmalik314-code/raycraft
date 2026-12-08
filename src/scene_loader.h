@@ -9,6 +9,7 @@
 //   material <name> lambertian <r g b>
 //   material <name> metal      <r g b> <fuzz>
 //   material <name> dielectric <refractionIndex>
+//   material <name> checker    <r g b> <r g b> <squareSize>
 //   sphere   <x y z> <radius> <material>
 //   plane    <px py pz> <nx ny nz> <material>
 //   triangle <ax ay az> <bx by bz> <cx cy cz> <material>
@@ -119,6 +120,10 @@ private:
             double ri;
             if (!(in >> ri)) return fail(lineNo, "dielectric needs: refractionIndex");
             m = new Dielectric(ri);
+        } else if (type == "checker") {
+            Colour a, b; double size;
+            if (!readVec(in, a) || !readVec(in, b) || !(in >> size)) return fail(lineNo, "checker needs: r g b  r g b  squareSize");
+            m = new Checker(a, b, size);
         } else {
             return fail(lineNo, "unknown material type '" + type + "'");
         }

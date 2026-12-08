@@ -90,3 +90,26 @@ private:
         return r0 + (1 - r0) * std::pow(1 - cosine, 5);
     }
 };
+
+// Checkerboard floor: a matte surface whose colour alternates in 3D squares of size "scale".
+// Added after the renderer was finished - it needed no change anywhere except the scene loader.
+class Checker : public Material {
+public:
+    Checker(const Colour& even, const Colour& odd, double scale) : even(even), odd(odd), scale(scale) {}
+
+    bool scatter(const Ray&, const HitRecord& rec, Colour& attenuation, Ray& scattered) const override {
+        int ix = static_cast<int>(std::floor(rec.p.x() / scale));
+        int iy = static_cast<int>(std::floor(rec.p.y() / scale + 1e-6));
+        int iz = static_cast<int>(std::floor(rec.p.z() / scale));
+        attenuation = ((ix + iy + iz) % 2 == 0) ? even : odd;
+
+        Vec3 direction = rec.normal + randomUnitVector();
+        if (direction.nearZero()) direction = rec.normal;
+        scattered = Ray(rec.p, direction);
+        return true;
+    }
+
+private:
+    Colour even, odd;
+    double scale;
+};

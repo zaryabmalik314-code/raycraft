@@ -1,0 +1,160 @@
+# RayCraft
+
+A ray tracer written in C++ using object oriented programming. No graphics library: only the C++ standard library.
+
+It reads a scene from a text file, follows rays of light from a camera through every pixel, bounces them off matte, metal and glass surfaces, and saves the picture as an image file.
+
+![Hero render](renders/hero_hd.png)
+
+Zaryab Malik, Roll No. 069, BS-CMAI, Lahore Garrison University. OOP project, instructor Ms. Fizza Shabbir.
+
+## Build and run
+
+Needs g++ with C++17 (on Windows: `winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT`, then open a new terminal).
+
+```powershell
+.\build.ps1                                  # renders scenes\hero.txt  -> renders\hero.bmp
+.\build.ps1 scenes\cover.txt renders\cover   # any scene file, any output name
+```
+
+Or by hand:
+
+```powershell
+g++ -std=c++17 -O2 -Wall -Wextra src/main.cpp -o build/raycraft.exe
+.\build\raycraft.exe scenes\hero.txt renders\hero
+```
+
+Output is written as both `.ppm` (plain text) and `.bmp` (opens in Windows Photos).
+
+| Scene | Objects | Size | Samples | Time on this laptop |
+|---|---|---|---|---|
+| `scenes/hero.txt` | 4 | 800 x 450 | 200 | 2.6 s |
+| `scenes/hero_hd.txt` | 4 | 1920 x 1080 | 500 | 38 s |
+| `scenes/cover.txt` | 480 | 800 x 450 | 100 | 13 s |
+
+The renderer uses every CPU core (one thread per core, rows shared between them).
+
+## Class design
+
+Two abstract classes carry the whole program. The renderer only ever talks to `Hittable` and `Material`; it never knows which shape or material it is dealing with.
+
+```mermaid
+classDiagram
+    class Hittable {
+        <<abstract>>
+        +hit(ray, tMin, tMax, rec)* bool
+        +~Hittable() virtual
+    }
+    class Sphere
+    class Plane
+    class Triangle
+    class Scene {
+        -vector~Hittable*~ objects
+        -vector~Material*~ materials
+        +add(Hittable*)
+        +addMaterial(Material*)
+    }
+    Hittable <|-- Sphere
+    Hittable <|-- Plane
+    Hittable <|-- Triangle
+    Hittable <|-- Scene
+
+    class Material {
+        <<abstract>>
+        +scatter(in, rec, attenuation, scattered)* bool
+        +~Material() virtual
+    }
+    class Lambertian
+    class Metal
+    class Dielectric
+    class Checker
+    Material <|-- Lambertian
+    Material <|-- Metal
+    Material <|-- Dielectric
+    Material <|-- Checker
+
+    class Camera {
+        +render(Hittable) Image
+    }
+    class SceneLoader {
+        +load(path, Scene, Camera) bool
+    }
+    class Image {
+        +savePPM(path) bool
+        +saveBMP(path) bool
+    }
+    class Vec3T~T~
+    class RayT~T~
+
+    Scene o-- Hittable
+    Scene o-- Material
+    Camera ..> Image : creates
+    SceneLoader ..> Scene : fills
+    RayT~T~ *-- Vec3T~T~
+```
+
+## Where each OOP topic is used
+
+| Topic | Where |
+|---|---|
+| Abstract class, pure virtual function | `Hittable::hit() = 0` in `hittable.h`, `Material::scatter() = 0` in `material.h` |
+| Run-time polymorphism | `Scene::hit()` loops over `vector<Hittable*>`; `Camera::rayColour()` calls `rec.mat->scatter()` |
+| Virtual destructor | `~Hittable()` and `~Material()`; `Scene::clear()` deletes through base pointers |
+| Inheritance | 3 shapes + `Scene` from `Hittable`; 4 materials from `Material` |
+| Operator overloading | `Vec3T`: `+ - * /`, unary `-`, `+= *= /=`, `[]` in `vec3.h` |
+| Friend function | `operator<<` for `Vec3T` (left operand is `std::ostream`) |
+| Class templates | `Vec3T<T>` in `vec3.h`, `RayT<T>` in `ray.h` |
+| File handling | `SceneLoader` reads with `ifstream` + `getline`; `Image` writes PPM (text) and BMP (`ios::binary`) |
+| Encapsulation | private data with accessors in `Vec3T`, `RayT`, `Image`, `Camera` internals |
+
+## Scene file format
+
+```
+# comments start with #
+image    <width> <aspectW> <aspectH>
+quality  <samplesPerPixel> <maxBounces>
+camera   <fromX fromY fromZ>  <atX atY atZ>  <fieldOfView>
+lens     <blurAngle> <focusDistance>
+material <name> lambertian <r g b>
+material <name> metal      <r g b> <fuzz>
+material <name> dielectric <refractionIndex>
+material <name> checker    <r g b> <r g b> <squareSize>
+sphere   <x y z> <radius> <material>
+plane    <px py pz> <nx ny nz> <material>
+triangle <ax ay az> <bx by bz> <cx cy cz> <material>
+```
+
+A mistake in the file gives the line number, for example `line 7: material 'gold' is not defined above this line`.
+
+## Adding a new shape or material
+
+This is the point of the design. To add a new shape:
+
+1. Write one class that inherits `Hittable` and overrides `hit()`.
+2. Add one `else if` to `SceneLoader::load()` so scene files can use it.
+
+Nothing in `Camera`, `Scene` or any other shape changes. `Checker` was added this way after the renderer was finished.
+
+## Progress, day by day
+
+| Day | Result |
+|---|---|
+| 1 | ![](renders/day1_gradient.png) Vec3 with operator overloading, Ray, PPM/BMP output |
+| 2 | ![](renders/day2_sphere.png) Abstract `Hittable`, `Sphere` (ray-sphere quadratic) |
+| 3 | ![](renders/day3_scene.png) `Scene` list, `Plane`, `Triangle`, camera, anti-aliasing |
+| 4 | ![](renders/day4_diffuse.png) Abstract `Material`, `Lambertian`, bouncing light, gamma |
+| 5 | ![](renders/day5_materials.png) `Metal`, `Dielectric` (glass), lens blur |
+| 6 | ![](renders/day6_from_file.png) Class templates, scene files |
+| 7 | ![](renders/cover.png) `Checker`, final scenes |
+
+## The maths in one place
+
+- Ray: `P(t) = A + t·b`
+- Ray hits sphere when `(b·b)t² + 2b·(A−C)t + (A−C)·(A−C) − r² = 0`; discriminant < 0 means a miss
+- Mirror reflection: `r = d − 2(d·n)n`
+- Refraction: `n₁ sin θ₁ = n₂ sin θ₂` (Snell's law), with Schlick's approximation for how much glass reflects
+- Each pixel averages many random rays (Monte Carlo), which gives smooth edges and soft shadows
+
+## Reference
+
+Peter Shirley, Trevor David Black, Steve Hollasch, *Ray Tracing in One Weekend*, raytracing.github.io. The maths follows the book; the class design (separate `Plane`/`Triangle`, `Scene` owning materials, scene file loader, templates, BMP writer, threads) is this project's own.
