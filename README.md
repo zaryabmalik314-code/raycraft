@@ -38,6 +38,10 @@ The renderer uses every CPU core (one thread per core, rows shared between them)
 
 Two abstract classes carry the whole program. The renderer only ever talks to `Hittable` and `Material`; it never knows which shape or material it is dealing with.
 
+![Class diagram](docs/class_diagram.png)
+
+Full project report: `docs/report.html` (print to PDF from any browser).
+
 ```mermaid
 classDiagram
     class Hittable {
